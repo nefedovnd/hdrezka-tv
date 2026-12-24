@@ -36,9 +36,9 @@ final class Release {
                 !digest.matches("sha256:[0-9a-f]{64}")) throw new Problem("Неверные данные APK в выпуске.");
     }
 
-    static Release latest(String token) throws Exception {
+    static Release latest() throws Exception {
         ByteArrayOutputStream body = new ByteArrayOutputStream();
-        fetch(token, "latest", body, 1024 * 1024, false);
+        fetch("latest", body, 1024 * 1024, false);
         JSONObject release = new JSONObject(new String(body.toByteArray(), UTF_8));
         JSONArray files = release.getJSONArray("assets");
         for (int i = 0; i < files.length(); i++) {
@@ -50,7 +50,7 @@ final class Release {
         throw new Problem("В последнем выпуске GitHub нет подходящего APK.");
     }
 
-    private static void fetch(String token, String path, OutputStream out, long limit, boolean binary)
+    private static void fetch(String path, OutputStream out, long limit, boolean binary)
             throws Exception {
         URL url = new URL(API + path);
         for (int hop = 0; hop < 4; hop++) {
@@ -67,7 +67,6 @@ final class Release {
                 http.setUseCaches(false);
                 http.setRequestProperty("User-Agent", "HDrezkaTV-Quick");
                 if (hop == 0) {
-                    http.setRequestProperty("Authorization", "Bearer " + token);
                     http.setRequestProperty("Accept", binary ? "application/octet-stream" : "application/vnd.github+json");
                 }
                 int status = http.getResponseCode();
@@ -75,8 +74,8 @@ final class Release {
                     url = new URL(url, http.getHeaderField("Location"));
                     continue;
                 }
-                if (status == 401 || status == 403 || status == 404)
-                    throw new Problem("GitHub (" + status + "). Проверьте срок токена, доступ к hdrezka-tv и право чтения Contents.");
+                if (status == 403 || status == 429)
+                    throw new Problem("GitHub временно ограничил доступ. Повторите проверку позже.");
                 if (status != 200) throw new Problem("GitHub (" + status + "). Повторите проверку позже.");
                 try (InputStream input = http.getInputStream()) {
                     byte[] data = new byte[32768];
@@ -103,14 +102,14 @@ final class Release {
         return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
     }
 
-    void download(Context context, String token) throws Exception {
+    void download(Context context) throws Exception {
         File folder = new File(context.getCacheDir(), "updates");
         if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException();
         File apk = new File(folder, "tv.apk");
         File tmp = new File(folder, "download.part");
         try {
             try (FileOutputStream stream = new FileOutputStream(tmp)) {
-                fetch(token, "assets/" + id, stream, size, true);
+                fetch("assets/" + id, stream, size, true);
             }
             verify(context, tmp);
             if (!tmp.renameTo(apk)) throw new IOException();

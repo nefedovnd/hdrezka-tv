@@ -19,7 +19,7 @@ $cert=java -jar "$lib/lib/apksigner.jar" verify --print-certs $Apk
 if (!($cert -match 'certificate SHA-256 digest: 48e42f68ecdd932c9aa1f008d2ec97492913068646c79cc0e5d42465dd20db76$')) { throw 'Wrong certificate' }
 & "$lib/zipalign.exe" -c -P 16 4 $Apk
 & $Python "$PSScriptRoot/check.py" $Apk
-if ((gh repo view $repo --json visibility --jq .visibility) -ne 'PRIVATE') { throw 'Expected a private repo' }
+if ((gh repo view $repo --json visibility --jq .visibility) -ne 'PUBLIC') { throw 'Expected a public repo' }
 $commit=git -C $PSScriptRoot rev-parse HEAD
 if ($commit -ne (gh api "repos/$repo/commits/main" --jq .sha)) { throw 'Push the release commit to main first' }
 $published=gh api "repos/$repo/releases" --paginate --jq '.[] | select(.draft == false and .prerelease == false) | .assets[].name'

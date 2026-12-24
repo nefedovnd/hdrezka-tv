@@ -2,8 +2,8 @@
 from pathlib import Path
 import hashlib,sys,subprocess,zipfile,os
 
-version = '1.4.1'
-code = 11
+version = '1.4.2'
+code = 12
 tools = Path(os.environ['ANDROID_HOME'])/'build-tools'/'36.0.0'/'lib'
 
 src = Path(__file__).resolve().parent
@@ -54,8 +54,10 @@ def compile_code():
         path.write_text(f'package {name}; public {body}',encoding='utf-8')
         stubs.append(path)
     Path('classes').mkdir(exist_ok=True)
+    for old in Path('classes/quick').glob('*.class'):
+        old.unlink()
     subprocess.run(['javac','-encoding','UTF-8','--release','8','-classpath','android.jar','-d','classes',
-                    *stubs,*(src/f'{c}.java' for c in ('Shelf','Change','Access','Release','Ota'))],check=True)
+                    *stubs,*(src/f'{c}.java' for c in ('Shelf','Change','Release','Ota'))],check=True)
     with zipfile.ZipFile('quick.jar','w') as archive:
         for cls in Path('classes/quick').glob('*.class'):
             archive.write(cls,cls.relative_to('classes'))
